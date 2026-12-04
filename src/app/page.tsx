@@ -5,6 +5,7 @@
 import { useEffect, useState, useRef } from "react";
 
 import { supabase } from "@/lib/supabase";
+import AchievementsSection from "@/components/achievements/AchievementsSection";
 
 
 
@@ -497,6 +498,51 @@ function ResumeMenu() {
 
 
 
+
+function getVideoEmbed(url:string){
+  try{
+    const u=new URL(url);
+    if(u.hostname.includes('youtu.be')) return `https://www.youtube-nocookie.com/embed/${u.pathname.replace('/','')}?rel=0`;
+    if(u.hostname.includes('youtube.com')){const id=u.searchParams.get('v')||u.pathname.split('/').filter(Boolean).pop();return id?`https://www.youtube-nocookie.com/embed/${id}?rel=0`:null;}
+    if(u.hostname.includes('vimeo.com')){const id=u.pathname.split('/').filter(Boolean).pop();return id?`https://player.vimeo.com/video/${id}`:null;}
+  }catch{}
+  return null;
+}
+function isVideoUrl(url:string=''){return /\.(mp4|webm|ogg|mov)(?:\?|$)/i.test(url)||/youtube\.com|youtu\.be|vimeo\.com/i.test(url);}
+function getVideoThumbnail(url:string=''){try{const u=new URL(url);const id=u.hostname.includes('youtu.be')?u.pathname.replace('/',''):u.searchParams.get('v')||u.pathname.split('/').filter(Boolean).pop();return id&&(/youtube\.com|youtu\.be/i.test(url))?`https://img.youtube.com/vi/${id}/hqdefault.jpg`:null;}catch{return null;}}
+function PortfolioMediaGallery({media=[],links=[],evidenceUrl,videoUrl,pressUrl}:{media?:any[];links?:any[];evidenceUrl?:string|null;videoUrl?:string|null;pressUrl?:string|null}){
+  const files=[...(Array.isArray(media)?media:[]),...(evidenceUrl?[{name:'Evidence',url:evidenceUrl,type:/\.(png|jpe?g|gif|webp|svg)(?:\?|$)/i.test(evidenceUrl)?'image/linked':/\.pdf(?:\?|$)/i.test(evidenceUrl)?'application/pdf':isVideoUrl(evidenceUrl)?'video/linked':'application/octet-stream'}]:[])];
+  const normalizedLinks=(links||[]).map((l:any)=>({label:l.label||l.title||'OPEN LINK',url:l.url||l.href||''})).filter((l:any)=>l.url);
+  const extra=[evidenceUrl?{label:'EVIDENCE',url:evidenceUrl}:null,videoUrl?{label:'VIDEO',url:videoUrl}:null,pressUrl?{label:'PRESS',url:pressUrl}:null].filter(Boolean) as any[];
+  const allLinks=[...normalizedLinks,...extra];
+  const images=files.filter((m:any)=>m.type?.startsWith('image/')||/\.(png|jpe?g|gif|webp|svg)(?:\?|$)/i.test(m.url||''));
+  const videos=files.filter((m:any)=>m.type?.startsWith('video/')||isVideoUrl(m.url||''));
+  const docs=files.filter((m:any)=>!images.includes(m)&&!videos.includes(m));
+  const [playing,setPlaying]=useState<string|null>(null);
+  const linkedVideos=allLinks.filter((l:any)=>isVideoUrl(l.url));
+  if(!files.length&&!allLinks.length)return null;
+  return <div className="portfolio-media-gallery">
+    {images.length>0&&<div className="media-gallery-grid">{images.map((m:any,i:number)=><a className="media-gallery-image" key={m.path||m.url||i} href={m.url} target="_blank" rel="noreferrer"><img src={m.url} alt={m.alt||m.name||`Portfolio image ${i+1}`} loading="lazy"/><span>{m.label||m.name||'VIEW IMAGE'} ↗</span>{m.caption&&<small>{m.caption}</small>}</a>)}</div>}
+    {videos.map((m:any,i:number)=><div className="media-gallery-video" key={m.path||m.url||i}>{getVideoEmbed(m.url||'')?<iframe src={getVideoEmbed(m.url||'')||undefined} title={m.name||'Portfolio video'} loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen/>:<video controls preload="metadata" src={m.url} />}{(m.label||m.name||m.caption)&&<small>{m.label||m.name}{m.caption?` · ${m.caption}`:''}</small>}</div>)}
+    {linkedVideos.map((l:any,i:number)=><div className="media-gallery-video" key={l.url}>{getVideoEmbed(l.url)?(playing===l.url?<iframe src={getVideoEmbed(l.url)||undefined} title={l.label} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen/>:<button className="video-thumbnail" type="button" onClick={()=>setPlaying(l.url)} style={getVideoThumbnail(l.url)?{backgroundImage:`linear-gradient(#1118,#1118),url(${getVideoThumbnail(l.url)})`}:undefined}><span className="video-play">▶</span><strong>{l.label}</strong><small>PLAY VIDEO</small></button>):<video controls preload="metadata" src={l.url}/>}</div>)}
+    {docs.map((m:any,i:number)=><a className="media-document" key={m.path||m.url||i} href={m.url} target="_blank" rel="noreferrer"><span>▤</span><strong>{m.label||m.name||'OPEN DOCUMENT'}</strong>{m.caption&&<small>{m.caption}</small>}<small>OPEN ↗</small></a>)}
+  </div>;
+}
+function PortfolioMascot(){
+  const [open,setOpen]=useState(false);
+  const message="Hi, I'm the little guide around here. Tap a project to explore its story, or use the contact section to say hello.";
+  return <div className="portfolio-mascot" aria-label="Portfolio guide">
+    {open&&<div className="mascot-bubble is-open" role="status">{message}</div>}
+    <button type="button" className="mascot-button" aria-label={open?"Close portfolio guide":"Open portfolio guide"} aria-expanded={open} onClick={()=>setOpen(v=>!v)}>
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <g className="mascot-antenna"><path d="M50 15v9" stroke="currentColor" strokeWidth="3" strokeLinecap="round"/><circle cx="50" cy="11" r="5" fill="#6d8cff"/></g>
+        <g className="mascot-body"><rect x="17" y="24" width="66" height="57" rx="21" fill="#e5ebff" stroke="#24304a" strokeWidth="3"/><rect x="25" y="32" width="50" height="36" rx="13" fill="#fff" stroke="#24304a" strokeWidth="2"/><circle className="mascot-eye mascot-eye-left" cx="39" cy="47" r="5" fill="#24304a"/><circle className="mascot-eye mascot-eye-right" cx="61" cy="47" r="5" fill="#24304a"/><path className="mascot-smile" d="M40 57q10 9 20 0" fill="none" stroke="#315cf5" strokeWidth="3" strokeLinecap="round"/><path d="M17 43H9M83 43h8" stroke="#24304a" strokeWidth="3" strokeLinecap="round"/><path d="M30 80v8m40-8v8" stroke="#24304a" strokeWidth="4" strokeLinecap="round"/></g>
+        <path className="mascot-sparkle sparkle-one" d="M86 18v8m-4-4h8" stroke="#315cf5" strokeWidth="2.5" strokeLinecap="round"/><path className="mascot-sparkle sparkle-two" d="M13 68v6m-3-3h6" stroke="#91a6ff" strokeWidth="2" strokeLinecap="round"/>
+      </svg>
+    </button>
+  </div>;
+}
+
 export default function Home() {
 
  const [selectedPost, setSelectedPost] = useState<any>(null);
@@ -508,10 +554,6 @@ export default function Home() {
   const [activeCategory, setActiveCategory] = useState("ALL NOTES");
 
   const [showAllProjects, setShowAllProjects] = useState(false);
-
-  const [selectedMilestone, setSelectedMilestone] = useState<any>(null);
-
-  const [showAllMilestones, setShowAllMilestones] = useState(false);
 
   const [selectedProject, setSelectedProject] = useState<any>(null);
 
@@ -564,6 +606,15 @@ export default function Home() {
     loadContent();
     return () => { cancelled = true; };
   }, []);
+
+  useEffect(()=>{
+    const nodes=document.querySelectorAll('section:not(.ach), .project-card, .milestone-row, .post-row, .timeline-row, .proof-grid > div, .archive-card, .workbench-feature, .workbench-side > div');
+    nodes.forEach(node=>node.classList.add('scroll-reveal'));
+    if(!('IntersectionObserver' in window)){nodes.forEach(node=>node.classList.add('is-visible'));return;}
+    const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){entry.target.classList.add('is-visible');observer.unobserve(entry.target);}}),{threshold:0.12,rootMargin:'0px 0px -35px 0px'});
+    nodes.forEach(node=>observer.observe(node));
+    return()=>observer.disconnect();
+  },[managedProjects,managedAchievements,posts]);
 
   // Database records are authoritative when queries succeed. Static arrays are fallback only.
   const allProjects = projectsFetchFailed ? projects : managedProjects.map((p:any,i:number)=>({
@@ -631,6 +682,26 @@ export default function Home() {
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [selectedPost, blogError]);
+
+  const renderProjectLinks = (links: any[] = []) =>
+    links.map((link, index) => {
+      const url = link.href || link.url || "";
+      const label = link.label || link.title || "OPEN LINK";
+
+      if (!url) return null;
+
+      return (
+        <a
+          key={`${url}-${index}`}
+          href={url}
+          target={url.startsWith("http") ? "_blank" : undefined}
+          rel={url.startsWith("http") ? "noopener noreferrer" : undefined}
+          onClick={(event) => event.stopPropagation()}
+        >
+          {label} ↗
+        </a>
+      );
+    });
 
   return (
 
@@ -932,9 +1003,12 @@ export default function Home() {
 
             <div className="project-card-top"><span className="project-number">{p.number}</span><span className="project-icon">{p.number==="01"?"⌘":p.number==="02"?"♻":p.number==="03"?"◷":p.number==="04"?"◈":p.number==="05"?"↗":p.number==="06"?"⌘":p.number==="07"?"◎":p.number==="08"?"▦":"✳"}</span></div>
 
-            <p className="eyebrow">{p.type}</p><h3>{p.name}</h3><p className="project-desc">{p.description}</p>{p.media?.filter((m:any)=>m.type?.startsWith("image/")).slice(0,1).map((m:any)=><img className="project-media-preview" key={m.path} src={m.url} alt={`${p.name} project`} loading="lazy"/>)}<div className="tag-row">{p.tags.map((t: string) => <span className="tag" key={t}>{t}</span>)}</div>
+            <p className="eyebrow">{p.type}</p><h3>{p.name}</h3><p className="project-desc">{p.description}</p>{p.media?.filter((m:any)=>m.type?.startsWith("image/")||/\.(png|jpe?g|gif|webp|svg)(?:\?|$)/i.test(m.url||"")).slice(0,1).map((m:any)=><img className="project-media-preview" key={m.path||m.url} src={m.url} alt={`${p.name} project`} loading="lazy"/>)}{!p.media?.some((m:any)=>m.type?.startsWith("image/")||/\.(png|jpe?g|gif|webp|svg)(?:\?|$)/i.test(m.url||""))&&(p.links||[]).filter((l:any)=>isVideoUrl(l.url||l.href||"")).slice(0,1).map((l:any)=><img className="project-media-preview project-video-preview" key={l.url||l.href} src={getVideoThumbnail(l.url||l.href)||undefined} alt={`${p.name} video preview`} loading="lazy"/>)}<div className="tag-row">{p.tags.map((t: string) => <span className="tag" key={t}>{t}</span>)}</div>
 
-            <div className="project-card-bottom"><strong>{p.result}</strong><div className="project-links">{(p.links||[]).map((l:any)=><a key={l.label||l.title||l.href||l.url} href={l.href||l.url||"#"} target={(l.href||l.url||"").startsWith("http")?"_blank":undefined} rel={(l.href||l.url||"").startsWith("http")?"noreferrer":undefined}>{l.label||l.title||"OPEN LINK"} ↗</a>)}</div></div>
+            <div className="project-card-bottom">
+              <strong>{p.result}</strong>
+              <div className="project-links">{renderProjectLinks(p.links || [])}</div>
+            </div>
 
           </article>)}
 
@@ -1132,54 +1206,11 @@ export default function Home() {
 
 
 
-      {selectedProject&&<div className="milestone-modal" role="dialog" aria-modal="true" onClick={()=>setSelectedProject(null)}><div className="milestone-modal-card project-detail-modal" onClick={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>setSelectedProject(null)}>CLOSE ×</button><p className="eyebrow">{selectedProject.type} / PROJECT FILE</p><h3>{selectedProject.name}</h3><p>{selectedProject.description}</p>{selectedProject.result&&<p className="project-detail-result">{selectedProject.result}</p>}<div className="tag-row">{(selectedProject.tags||[]).map((t:string)=><span className="tag" key={t}>{t}</span>)}</div>{selectedProject.media?.map((m:any)=><a className="evidence-file" key={m.path} href={m.url} target="_blank" rel="noreferrer">{m.type?.startsWith("image/")?<img src={m.url} alt={m.name}/>:<span>OPEN DOCUMENT · {m.name} ↗</span>}</a>)}<div className="milestone-modal-links">{(selectedProject.links||[]).map((l:any)=><a key={l.label||l.title||l.href||l.url} href={l.href||l.url||"#"} target={(l.href||l.url||"").startsWith("http")?"_blank":undefined} rel={(l.href||l.url||"").startsWith("http")?"noreferrer":undefined}>{l.label||l.title||"OPEN LINK"} ↗</a>)}{selectedProject.github_url&&<a href={selectedProject.github_url} target="_blank" rel="noreferrer">GITHUB ↗</a>}{selectedProject.video_url&&<a href={selectedProject.video_url} target="_blank" rel="noreferrer">WATCH VIDEO ↗</a>}{selectedProject.project_url&&<a href={selectedProject.project_url} target="_blank" rel="noreferrer">PROJECT DETAILS ↗</a>}</div><p className="project-detail-foot">A project is never just the final screen. It is the question, the messy middle and what changed afterwards.</p></div></div>}
+      {selectedProject&&<div className="milestone-modal" role="dialog" aria-modal="true" onClick={()=>setSelectedProject(null)}><div className="milestone-modal-card project-detail-modal" onClick={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>setSelectedProject(null)}>CLOSE ×</button><p className="eyebrow">{selectedProject.type} / PROJECT FILE</p><h3>{selectedProject.name}</h3><p>{selectedProject.description}</p>{selectedProject.result&&<p className="project-detail-result">{selectedProject.result}</p>}<div className="tag-row">{(selectedProject.tags||[]).map((t:string)=><span className="tag" key={t}>{t}</span>)}</div><PortfolioMediaGallery media={selectedProject.media||[]} links={selectedProject.links||[]}/><div className="milestone-modal-links">{selectedProject.github_url&&<a href={selectedProject.github_url} target="_blank" rel="noreferrer">GITHUB ↗</a>}{selectedProject.video_url&&<a href={selectedProject.video_url} target="_blank" rel="noreferrer">WATCH VIDEO ↗</a>}{selectedProject.project_url&&<a href={selectedProject.project_url} target="_blank" rel="noreferrer">PROJECT DETAILS ↗</a>}</div><p className="project-detail-foot">A project is never just the final screen. It is the question, the messy middle and what changed afterwards.</p></div></div>}
 
-      <div className="curiosity-note" aria-live="polite"><span>✳</span>{cursorNote}</div>
+      <div className="curiosity-note" aria-live="polite"><span>✳</span>{cursorNote}</div><PortfolioMascot/>
 
-      <section className="journey-section" id="journey">
-
-        <div className="section-shell">
-
-          <div className="section-heading"><div><p className="eyebrow">THE JOURNEY / 04</p><h2>From first experiments<br/><em>to systems in the real world.</em></h2></div><p className="heading-aside">A chronological record of the work, the people, the recognition and the moments that shaped the builder behind it.</p></div>
-
-          <div className="milestone-list">
-
-            {(showAllMilestones ? allMilestones : allMilestones.slice(0, 10)).map((m,i)=><button className="milestone-row" key={`${m.year}-${m.title}`} onClick={()=>setSelectedMilestone(m)}>
-
-              <span className="milestone-year">{m.year}</span><span className="milestone-copy"><strong>{m.title}</strong><small>{m.issuer} · {m.issued}{m.body ? ` · ${m.body}` : ""}</small></span><span className="milestone-evidence">{(m as any).kind || "ACHIEVEMENT"} <b>↗</b></span>
-
-            </button>)}
-
-          </div>
-
-          {allMilestones.length > 10 && (
-            <button
-              className="milestone-more"
-              type="button"
-              onClick={() => setShowAllMilestones(value => !value)}
-              aria-expanded={showAllMilestones}
-              style={{
-                background: "transparent",
-                border: "none",
-                boxShadow: "none",
-                padding: 0,
-                color: "inherit",
-                textDecoration: "underline",
-                textUnderlineOffset: "5px",
-                cursor: "pointer"
-              }}
-            >
-              {showAllMilestones ? "Show less ↑" : `Show ${allMilestones.length - 10} more achievements ↓`}
-            </button>
-          )}
-
-          <p className="placeholder-note">SELECT A MILESTONE TO OPEN ITS STORY, PRESS, CERTIFICATES, PHOTOS OR VIDEO. ITEMS MARKED FOR ADDITION WILL BE FILLED WITH ORIGINAL MATERIAL.</p>
-
-          {selectedMilestone&&<div className="milestone-modal" role="dialog" aria-modal="true"><div className="milestone-modal-card"><button className="modal-close" onClick={()=>setSelectedMilestone(null)}>CLOSE ×</button><p className="eyebrow">{selectedMilestone.year} / JOURNEY EVIDENCE</p><h3>{selectedMilestone.title}</h3><p className="milestone-issuer">{selectedMilestone.issuer} · {selectedMilestone.issued}</p>{selectedMilestone.body&&<p>{selectedMilestone.body}</p>}{selectedMilestone.links?.map((link:any)=><a className="evidence-file" key={link.url} href={link.url} target="_blank" rel="noreferrer">{link.label} ↗</a>)}{selectedMilestone.evidence&&<img src={selectedMilestone.evidence.startsWith("http")?selectedMilestone.evidence:`/evidence/${selectedMilestone.evidence}`} alt={`Evidence for ${selectedMilestone.title}`} />}{selectedMilestone.media?.map((m:any)=><a className="evidence-file" key={m.path} href={m.url} target="_blank" rel="noreferrer">{m.type?.startsWith("image/")?<img src={m.url} alt={m.name}/>:<span>PDF · {m.name}</span>}</a>)}<div className="milestone-modal-links">{selectedMilestone.url&&<a href={selectedMilestone.url} target="_blank" rel="noreferrer">{selectedMilestone.source||"OPEN FEATURE / VIDEO"} ↗</a>}{selectedMilestone.url2&&<a href={selectedMilestone.url2} target="_blank" rel="noreferrer">{selectedMilestone.source2||"MORE COVERAGE"} ↗</a>}{(selectedMilestone.links||[]).map((link:any)=><a key={link.label||link.url||link.href} href={link.url||link.href||"#"} target={(link.url||link.href||"").startsWith("http")?"_blank":undefined} rel={(link.url||link.href||"").startsWith("http")?"noreferrer":undefined}>{link.label||"OPEN LINK"} ↗</a>)}<span>{selectedMilestone.kind}</span></div></div></div>}
-
-        </div>
-
-      </section>
+      <AchievementsSection items={allMilestones} />
 
 
 
@@ -1384,7 +1415,12 @@ export default function Home() {
                 </header>
 
                 <div className="blog-reader-divider" />
-
+                {(selectedPost.cover_image || selectedPost.media?.length || selectedPost.links?.length) && (
+                  <PortfolioMediaGallery
+                    media={[...(selectedPost.cover_image ? [{ name: 'Article cover', label: 'ARTICLE COVER', url: selectedPost.cover_image, type: 'image/linked' }] : []), ...(selectedPost.media || [])]}
+                    links={selectedPost.links || []}
+                  />
+                )}
                 <div className="blog-reader-content">
                   {selectedPost.content_html ? (
                     <div dangerouslySetInnerHTML={{ __html: selectedPost.content_html }} />
